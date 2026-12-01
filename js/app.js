@@ -31,9 +31,9 @@ const openCur = () => { const n = st.notif, u = n.queue[n.i]; window.open('https
 const phoneBox = (v, id) => `<div class="bandeau"><strong>Numéro de téléphone (WhatsApp)</strong><input id="ph" type="tel" placeholder="06 12 34 56 78" value="${esc(v)}"><button data-act="savephone" data-id="${id}">Enregistrer</button><p class="discret">Utilisé uniquement pour prévenir par WhatsApp (campagne, rappels). Facultatif.</p></div>`
 
 const HOME = ['accueil', 'Accueil']
-const tabsFor = r => r === 'creator' ? [HOME, ...ALL, ['equipe', 'Équipe'], ['reglages', 'Réglages']] : r === 'admin' ? [HOME, ...ALL.filter(t => (st.feat[r] || []).includes(t[0]))] : ALL.filter(t => (st.feat[r] || []).includes(t[0]))
+const tabsFor = r => r === 'creator' ? [HOME, ...ALL, ['equipe', 'Équipe'], ['reglages', 'Réglages']] : r === 'admin' ? [HOME, ...ALL.filter(t => (st.feat[r] || []).includes(t[0]))] : [['today', "Aujourd'hui"], ...ALL.filter(t => (st.feat[r] || []).includes(t[0]))]
 const ICON = { pointage: '✅', mois: '📅', camp: '📣', stats: '📊', notif: '💬', clients: '👥', cal: '🍽️', equipe: '🧑‍🍳', reglages: '⚙️' }
-const SURPLACE = '<span class="pastille">sur place</span>', COTE = '<span class="pastille cote">de côté</span>'
+const SURPLACE = '<span class="pastille bleu">sur place</span>', COTE = '<span class="pastille cote">de côté</span>', RETARD = '<span class="pastille jaune">Retard prévu</span>', ANNUL = '<span class="pastille">Annulation</span>'
 
 // ---------- Écrans de connexion ----------
 const loginHtml = (msg = '') => `<div class="box"><h2>${APP_NAME}</h2><p class="discret">${msg}</p>
@@ -66,7 +66,7 @@ async function render() {
   app.innerHTML = `<header><img class="logo" src="assets/logo.png" alt="" onerror="this.remove()"><h1>${APP_NAME}</h1>
     <button class="ghost" data-act="logout">Quitter</button></header>
 ${st.tab === 'accueil' ? '' : `<nav>${tabs.map(([id, l]) => `<button class="${id === st.tab ? 'on' : ''}" data-act="tab" data-id="${id}">${l}</button>`).join('')}</nav>`}
-    <main>${body}</main><p class="discret" style="text-align:center;font-size:.7rem">v7</p>`
+    <main>${body}</main><p class="discret" style="text-align:center;font-size:.7rem">v8</p>`
   filt()
 }
 const filt = () => document.querySelectorAll('[data-n]').forEach(el => (el.hidden = !el.dataset.n.includes(st.q.toLowerCase())))
@@ -107,18 +107,21 @@ const VIEWS = {
 
   async pointage() {
     const [r, p, s] = await Promise.all([
-      sb.from('reservations').select('id,user_id,picked_up_at,added_by,set_aside,profiles!user_id(full_name)').eq('day', st.day).is('cancelled_at', null),
+      sb.from('reservations').select('id,user_id,picked_up_at,cancelled_at,late_notice_at,added_by,set_aside,profiles!user_id(full_name)').eq('day', st.day),
       sb.from('profiles').select('id,full_name').eq('active', true).order('full_name'),
       sb.from('services').select('closed_at').eq('day', st.day).maybeSingle()])
-    const rows = r.data.sort((x, y) => name(x).localeCompare(name(y)))
+    const sorted = r.data.sort((x, y) => name(x).localeCompare(name(y)))
+    const rows = sorted.filter(x => !x.cancelled_at)
+    const lastMin = sorted.filter(x => x.cancelled_at && new Date(x.cancelled_at).toLocaleDateString('sv', { timeZone: 'Europe/Paris' }) === st.day)
     const left = rows.filter(x => !x.picked_up_at), done = rows.filter(x => x.picked_up_at)
     const booked = new Set(rows.map(x => x.user_id))
     return `<input type="date" id="dpick" value="${st.day}">
       <div class="compteur">${left.length} restant${left.length > 1 ? 's' : ''}<small>sur ${rows.length} réservés</small></div>
       <input id="q" placeholder="Rechercher un nom" value="${esc(st.q)}">
-      ${left.map(x => `<div class="ligne" data-n="${esc(name(x).toLowerCase())}"><span>${esc(name(x))}${x.added_by ? SURPLACE : ''}</span><label class="discret"><input type="checkbox" class="aside" style="width:auto;margin:0"> de côté</label><button data-act="pick" data-id="${x.id}">Est passé</button></div>`).join('') || '<p class="discret">Personne en attente.</p>'}
+      ${left.map(x => `<div class="ligne" data-n="${esc(name(x).toLowerCase())}"><span>${esc(name(x))}${x.added_by ? SURPLACE : ''}${x.late_notice_at ? RETARD : ''}</span><label class="discret"><input type="checkbox" class="aside" style="width:auto;margin:0"> de côté</label><button data-act="pick" data-id="${x.id}">Est passé</button></div>`).join('') || '<p class="discret">Personne en attente.</p>'}
       <h3>Déjà passés (${done.length})</h3>
       ${done.map(x => `<div class="ligne" data-n="${esc(name(x).toLowerCase())}"><span>${esc(name(x))}${x.added_by ? SURPLACE : ''}${x.set_aside ? COTE : ''} <span class="discret">${new Date(x.picked_up_at).toLocaleTimeString('fr-FR', { timeStyle: 'short' })}</span></span><button class="ghost" data-act="unpick" data-id="${x.id}">Annuler</button></div>`).join('')}
+      ${lastMin.length ? `<h3>Annulations de dernière minute (${lastMin.length})</h3>${lastMin.map(x => `<div class="ligne"><span>${esc(name(x))}${ANNUL}</span><span class="discret">${new Date(x.cancelled_at).toLocaleTimeString('fr-FR', { timeStyle: 'short' })}</span></div>`).join('')}` : ''}
       <h3>Ajout sur place</h3>
       <div class="ligne"><select id="who"><option value="">Choisir…</option>${p.data.filter(u => !booked.has(u.id)).map(u => `<option value="${u.id}">${esc(u.full_name)}</option>`).join('')}</select><button data-act="addsite">Ajouter</button></div>
       ${s.data?.closed_at ? '<p class="discret">Service clôturé.</p>' : '<button class="ghost" data-act="endservice">Clôturer le service</button>'}`
@@ -172,6 +175,24 @@ const VIEWS = {
       <input id="q" placeholder="Rechercher un client" value="${esc(st.q)}">
       ${n.people.map(u => { const ok = !!waNum(u.phone); return `<label class="ligne" data-n="${esc(u.full_name.toLowerCase())}"><span><input type="checkbox" style="width:auto;margin:0 8px 0 0" data-sel="${u.id}" ${n.sel.has(u.id) ? 'checked' : ''} ${ok ? '' : 'disabled'}>${esc(u.full_name)}</span><span class="discret">${!ok ? 'numéro manquant' : n.booked.has(u.id) ? '' : 'rien réservé'}</span></label>` }).join('')}
       <button data-act="start" style="width:100%;padding:14px;margin-top:10px">Démarrer les envois</button>`
+  },
+
+  async today() {
+    const t = today(), h = +nowP().slice(11, 13)
+    const [r, c] = await Promise.all([
+      sb.from('reservations').select('*').eq('user_id', st.me.id).eq('day', t).maybeSingle(),
+      sb.from('closed_days').select('day').eq('day', t).maybeSingle()])
+    const x = r.data; let txt, acts = ''
+    if (isWe(t) || c.data) txt = 'Pas de repas ce soir.'
+    else if (x?.cancelled_at) txt = 'Vous avez annulé votre repas de ce soir.'
+    else if (!x) txt = "Aucun repas réservé pour ce soir."
+    else if (x.picked_up_at) txt = 'Votre repas a été remis. Bon appétit !'
+    else {
+      txt = 'Un repas est réservé pour vous ce soir.'
+      acts = `<div class="actions"><button class="${x.late_notice_at ? 'ghost' : ''}" data-act="late" data-id="${x.id}" data-late="${x.late_notice_at ? 1 : 0}">${x.late_notice_at ? 'Retard signalé (toucher pour retirer)' : "J'aurai du retard"}</button>
+        ${h < HEURE_LIMITE ? `<button class="ghost" data-act="cancelday" data-id="${x.id}">Annuler ma réservation</button>` : `<p class="discret">Il est trop tard pour annuler (après ${HEURE_LIMITE}h).</p>`}</div>`
+    }
+    return `<div class="statut">${fmt(t, { weekday: 'long', day: 'numeric', month: 'long' })}<br><strong>${txt}</strong></div>${acts}`
   },
 
   async accueil() {
@@ -239,6 +260,8 @@ const ACT = {
   tab: b => { st.tab = b.dataset.id; st.target = null; st.q = '' },
   edit: b => { st.target = b.dataset.id; st.targetName = b.dataset.name },
   back: () => { st.target = null },
+  async late(b) { fail(await sb.from('reservations').update({ late_notice_at: b.dataset.late === '1' ? null : now() }).eq('id', b.dataset.id)) },
+  async cancelday(b) { if (!confirm('Annuler votre repas de ce soir ?')) return; fail(await sb.from('reservations').update({ cancelled_at: now() }).eq('id', b.dataset.id)) },
   async savephone(b) {
     const v = $('#ph').value.trim() || null
     if (v && !waNum(v)) return alert('Numéro invalide. Exemple : 06 12 34 56 78')
