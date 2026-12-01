@@ -33,7 +33,7 @@ const phoneBox = (v, id) => `<div class="bandeau"><strong>Numéro de téléphone
 const HOME = ['accueil', 'Accueil']
 const tabsFor = r => r === 'creator' ? [HOME, ...ALL, ['equipe', 'Équipe'], ['reglages', 'Réglages']] : r === 'admin' ? [HOME, ...ALL.filter(t => (st.feat[r] || []).includes(t[0]))] : [['today', "Aujourd'hui"], ...ALL.filter(t => (st.feat[r] || []).includes(t[0]))]
 const ICON = { pointage: '✅', mois: '📅', camp: '📣', stats: '📊', notif: '💬', clients: '👥', cal: '🍽️', equipe: '🧑‍🍳', reglages: '⚙️' }
-const SURPLACE = '<span class="pastille bleu">sur place</span>', COTE = '<span class="pastille cote">de côté</span>', RETARD = '<span class="pastille jaune">Retard prévu</span>', ANNUL = '<span class="pastille">Annulation</span>'
+const SURPLACE = '<span class="pastille bleu">Sur place</span>', COTE = '<span class="pastille cote">De côté</span>', RETARD = '<span class="pastille jaune">Retard prévu</span>', ANNUL = '<span class="pastille">Annulé</span>'
 
 // ---------- Écrans de connexion ----------
 const loginHtml = (msg = '') => `<div class="box"><h2>${APP_NAME}</h2><p class="discret">${msg}</p>
