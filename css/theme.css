@@ -74,3 +74,11 @@ textarea { font: inherit; width: 100%; padding: 8px; border: 1px solid #0003; bo
 .suivi { position: sticky; top: 0; z-index: 5; margin-bottom: 12px; padding: 12px; background: var(--couleur-carte); border-radius: var(--rayon); box-shadow: 0 2px 8px #0003; }
 .suivi > button { width: 100%; padding: 14px; }
 @media (max-width: 480px) { .noeud { font-size: .72rem; padding: 8px 9px; } }
+
+/* ===== Statut du jour (clients) et pastilles ===== */
+.statut { text-align: center; padding: 24px 16px; margin-bottom: 12px; background: var(--couleur-carte); border-radius: var(--rayon); font-size: 1.1rem; }
+.statut strong { display: block; margin-top: 6px; font-size: 1.35rem; }
+.actions { display: grid; gap: 10px; }
+.actions button { padding: 16px; font-size: 1.05rem; }
+.pastille.jaune { background: #e0a800; color: #26302b; }
+.pastille.bleu { background: #3b6ea5; }
